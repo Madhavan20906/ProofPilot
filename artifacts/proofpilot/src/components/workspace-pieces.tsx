@@ -1092,7 +1092,10 @@ export function ApprovalBoundary({ action, onResolve, isPending }: { action?: Pe
       ) : (
         <div className="p-5 md:p-6">
           <div className="rounded-lg border border-[#e1c98c] bg-[#fff9ec] p-4 text-[12px] text-[#725b2e]">
-            <strong>Proposal:</strong> {action.title}. Approve to commit this decision selection.
+            <strong>Proposal:</strong> {action.title}.{' '}
+            {action.type === 'evidence_addition'
+              ? 'Approve to add this evidence to the decision.'
+              : 'Approve to commit this decision selection.'}
           </div>
         </div>
       )}

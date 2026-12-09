@@ -166,7 +166,7 @@ export default function WorkspacePage() {
           toast({
             title: resolution === 'approved' ? 'Proposal approved' : 'Proposal rejected',
             description: resolution === 'approved'
-              ? (isDecisionProp ? 'Final decision choice committed and recorded.' : 'The criteria weights are now active.')
+              ? (isDecisionProp ? 'Final decision choice committed and recorded.' : action.type === 'evidence_addition' ? 'The evidence is now part of the decision.' : 'The criteria weights are now active.')
               : 'The agent proposal was rejected. Previous state retained.',
           });
         },
@@ -176,7 +176,7 @@ export default function WorkspacePage() {
           toast({
             title: resolution === 'approved' ? 'Proposal approved' : 'Proposal rejected',
             description: resolution === 'approved'
-              ? (isDecisionProp ? 'Final decision choice committed and recorded.' : 'The criteria weights are now active.')
+              ? (isDecisionProp ? 'Final decision choice committed and recorded.' : action.type === 'evidence_addition' ? 'The evidence is now part of the decision.' : 'The criteria weights are now active.')
               : 'The agent proposal was rejected. Previous state retained.',
           });
         },

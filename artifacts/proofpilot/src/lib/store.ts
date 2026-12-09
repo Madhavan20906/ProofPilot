@@ -278,6 +278,50 @@ export function addEvidenceStore(
   return newEv;
 }
 
+export function proposeEvidenceStore(
+  id: string,
+  evidenceData: {
+    title: string;
+    source: string;
+    claim: string;
+    confidence?: number;
+    reliability?: number;
+    supportsOptionId?: string | null;
+    url?: string | null;
+  }
+): PendingAction {
+  const decision = getDecisionStore(id);
+  const newAction = {
+    id: `action-${Date.now()}`,
+    type: 'evidence_addition',
+    title: `Add evidence: ${evidenceData.title}`,
+    reason: `${evidenceData.source}: ${evidenceData.claim}`,
+    status: 'pending',
+    proposedAt: new Date().toISOString(),
+    proposedEvidence: evidenceData,
+  } as unknown as PendingAction;
+
+  const updatedDecision: DecisionState = {
+    ...decision,
+    pendingActions: [newAction, ...decision.pendingActions],
+    updatedAt: new Date().toISOString(),
+  };
+
+  const items = getLocalDecisions();
+  const index = items.findIndex((d) => d.id === id);
+  if (index >= 0) items[index] = updatedDecision;
+  else items.unshift(updatedDecision);
+  saveLocalDecisions(items);
+
+  addLocalActivity(id, {
+    actor: 'ProofPilot agent',
+    action: 'Proposed evidence',
+    detail: `${evidenceData.title} · awaiting human approval`,
+  });
+
+  return newAction;
+}
+
 export function proposeWeightStore(id: string, data: { criterionId: string; proposedWeight: number; reason: string }): PendingAction {
   const decision = getDecisionStore(id);
   const currentCriterion = decision.criteria.find((c) => c.id === data.criterionId);
@@ -351,7 +395,28 @@ export function resolveActionStore(id: string, actionId: string, resolution: 'ap
     }
   }
 
-  let updatedRec = calculateRecommendation(decision.options, updatedCriteria, decision.evidence);
+  let updatedEvidence = decision.evidence;
+  const proposedEvidence = (action as unknown as { proposedEvidence?: Parameters<typeof proposeEvidenceStore>[1] } | undefined)?.proposedEvidence;
+  if (resolution === 'approved' && proposedEvidence) {
+    const approvedEv: Evidence = {
+      title: proposedEvidence.title,
+      source: proposedEvidence.source,
+      claim: proposedEvidence.claim,
+      summary: proposedEvidence.claim,
+      sourceType: 'agent research',
+      supportsOptionId: proposedEvidence.supportsOptionId ?? null,
+      contradictsOptionId: null,
+      confidence: proposedEvidence.confidence ?? 75,
+      reliability: proposedEvidence.reliability ?? 75,
+      url: proposedEvidence.url ?? null,
+      id: `ev-${Date.now()}`,
+      addedBy: 'ProofPilot agent (human-approved)',
+      status: 'Approved',
+    };
+    updatedEvidence = [approvedEv, ...decision.evidence];
+  }
+
+  let updatedRec = calculateRecommendation(decision.options, updatedCriteria, updatedEvidence);
 
   if (resolution === 'approved' && isDecisionProposal) {
     const targetOptionId = action?.proposedOptionId || decision.options.find((o) => action?.title.includes(o.name))?.id;
@@ -377,6 +442,7 @@ export function resolveActionStore(id: string, actionId: string, resolution: 'ap
   const updatedDecision: DecisionState = {
     ...decision,
     criteria: updatedCriteria,
+    evidence: updatedEvidence,
     status: updatedStatus,
     recommendation: updatedRec,
     pendingActions: updatedActions,

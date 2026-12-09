@@ -1,4 +1,4 @@
-import { getDecisionStore, addEvidenceStore, proposeWeightStore, proposeDecisionStore } from './store';
+import { getDecisionStore, proposeEvidenceStore, proposeWeightStore, proposeDecisionStore } from './store';
 import { demoDecision } from './demo';
 
 export type ToolInput = Record<string, unknown>;
@@ -372,7 +372,7 @@ function registerAllToolsOnce() {
   registerToolWithHosts({
     name: "add_evidence",
     description:
-      "Submit new source-backed evidence into the active decision. ProofPilot automatically recalculates decision confidence and dynamic findings.",
+      "Propose new source-backed evidence for the active decision. The evidence is queued for human approval and changes nothing until a human approves it.",
     inputSchema: {
       type: "object",
       properties: {
@@ -391,7 +391,7 @@ function registerAllToolsOnce() {
     },
     execute: wrapExecute("add_evidence", async (input) => {
       const targetId = input?.decisionId || input?.decision || activeDecisionGetter();
-      const item = addEvidenceStore(targetId, {
+      const action = proposeEvidenceStore(targetId, {
         title: String(input?.title || "New evidence"),
         source: String(input?.source || "Agent research"),
         claim: String(input?.claim || ""),
@@ -402,9 +402,9 @@ function registerAllToolsOnce() {
       });
       return {
         ok: true,
-        item,
-        message: "Evidence added successfully.",
-        content: [{ type: "text", text: `Evidence '${item.title}' added to decision '${targetId}'.` }],
+        action,
+        message: "Evidence proposal submitted to the approval boundary for human review.",
+        content: [{ type: "text", text: `Proposed evidence for decision '${targetId}': ${action.title}. Requires human approval.` }],
       };
     }),
   });
